@@ -1,0 +1,15 @@
+server:
+  port: 8080
+
+
+spring:
+  data:
+    redis:
+      host: redis
+      timeout: 2000ms
+      port: 6379
+
+logging:
+  level:
+    org.springframework.data.redis: DEBUG
+    com.urlshortener: DEBUG
