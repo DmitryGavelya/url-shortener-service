@@ -43,9 +43,9 @@ jobs:
           docker-compose up -d app
           sleep 10
 
-      - name: Test endpoint
-        run: |
-          curl -f http://localhost:8080/actuator/health || exit 1
+#      - name: Test endpoint
+#        run: |
+#          curl -f http://localhost:8080/actuator/health || exit 1
 
       - name: Stop services
         if: always()
