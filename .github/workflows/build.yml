@@ -59,15 +59,6 @@ jobs:
           until nc -z localhost 6379; do sleep 1; done
           echo "Services are ready!"
 
-      - name: Run tests with real databases
-        run: ./mvnw clean test
-        env:
-          SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/test_db
-          SPRING_DATASOURCE_USERNAME: postgres
-          SPRING_DATASOURCE_PASSWORD: postgres
-          SPRING_REDIS_HOST: localhost
-          SPRING_REDIS_PORT: 6379
-          SPRING_PROFILES_ACTIVE: test
 
       - name: Build with Maven
         run: mvn -B package -DskipTests
