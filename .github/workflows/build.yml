@@ -112,7 +112,7 @@ jobs:
                 retries: 5
           EOF
           
-          docker-compose -f docker-compose.yml up -d
+          docker compose -f docker-compose.yml up -d
           sleep 15
 
       - name: Test application endpoints
