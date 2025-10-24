@@ -1,15 +1,40 @@
 server:
   port: 8080
 
+app:
+  cache-ttl-days: 1
+  max-attempts : 10
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
 
 spring:
+  flyway:
+    enabled: true
+    schemas: public
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+    validate-on-migrate: true
+  datasource:
+    url: jdbc:postgresql://postgres:5432/postgres
+    username: postgres
+    password: password
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+    hibernate:
+      ddl-auto: none
+    show-sql: true
   data:
     redis:
+#      host: localhost
       host: redis
-      timeout: 2000ms
       port: 6379
 
 logging:
   level:
     org.springframework.data.redis: DEBUG
-    com.urlshortener: DEBUG
+    urlshortener: DEBUG

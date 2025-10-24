@@ -1,54 +1,77 @@
 package urlshortener.service;
 
-
-import lombok.extern.slf4j.Slf4j;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import urlshortener.entity.UrlMapping;
 import urlshortener.exceptions.ShortCodeGenerationException;
 import urlshortener.exceptions.StorageException;
 import urlshortener.exceptions.UrlNotFoundException;
-import urlshortener.repository.UrlRepository;
+import urlshortener.repository.PostgresUrlRepository;
+import urlshortener.repository.RedisUrlRepository;
+
 import java.security.SecureRandom;
 
 @Service
 public class UrlService {
-  private final UrlRepository urlRepository;
+  private static final Logger log = LoggerFactory.getLogger(UrlService.class);
+  private final PostgresUrlRepository postgresUrlRepository;
+  private final RedisUrlRepository redisUrlRepository;
   private static final String CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
   private final SecureRandom random = new SecureRandom();
-  private final int MAX_ATTEMPTS = 10;
-  private static final Logger log = LoggerFactory.getLogger(UrlService.class);
+  private final int maxAttempts;
 
-
-  public UrlService(UrlRepository urlRepository) {
-    this.urlRepository = urlRepository;
+  public UrlService(PostgresUrlRepository postgresUrlRepository, RedisUrlRepository redisUrlRepository, @Value("${app.max-attempts:10}") int maxAttempts) {
+    this.postgresUrlRepository = postgresUrlRepository;
+    this.redisUrlRepository = redisUrlRepository;
+    this.maxAttempts = maxAttempts;
   }
 
+  @Transactional
   public String shortenUrl(String originalUrl, int lenUrl) {
-    for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+    log.info("Shorten originalUrl {}", originalUrl);
+
+    for (int attempt = 0; attempt < maxAttempts; attempt++) {
       String code = generateCode(lenUrl);
       try {
-        // Чтобы сделать операцию потокобезопасно (атомарную)
-        if (urlRepository.saveIfAbsent(code, originalUrl)) {
+        if (!postgresUrlRepository.existsByShortCode(code)) {
+          UrlMapping mapping = new UrlMapping();
+          mapping.setShortCode(code);
+          mapping.setOriginalUrl(originalUrl);
+          postgresUrlRepository.save(mapping);
+          redisUrlRepository.cacheUrl(code, originalUrl);
           return code;
         }
       } catch (DataAccessException e) {
-        log.error("Failed to check existence: {}", code, e);
+        log.error("Failed to save in Postgres: {}", code, e);
         throw new StorageException("Failed to access storage", e);
       }
     }
-    throw new ShortCodeGenerationException(
-        "Failed to generate unique short code after " + MAX_ATTEMPTS + " attempts (length: " + lenUrl + ")");
+    throw new ShortCodeGenerationException("Failed short code");
   }
 
   public String getOriginalUrl(String shortCode) {
     try {
-      String originalUrl = urlRepository.findOriginalUrl(shortCode);
-      if (originalUrl == null) throw new UrlNotFoundException("original url not found");
-      return originalUrl;
+      // Сначала проверка в Redis cache
+      String cachedUrl = redisUrlRepository.findOriginalUrl(shortCode);
+      if (cachedUrl != null) {
+        return cachedUrl;
+      }
+      // Просто PostgreSQL
+      log.debug("Use postgreSQL for shortCode {}", shortCode);
+      UrlMapping mapping = postgresUrlRepository.findByShortCode(shortCode);
+      if (mapping == null) {
+        throw new UrlNotFoundException("original url not found for code: " + shortCode);
+      }
+
+      redisUrlRepository.cacheUrl(shortCode, mapping.getOriginalUrl());
+      log.debug("Cache doesn't exist for code: {}", shortCode);
+      return mapping.getOriginalUrl();
     } catch (DataAccessException e) {
-      log.error("Storage error URL for code: {}", shortCode, e);
+      log.error("Storage error for code: {}", shortCode, e);
       throw new StorageException("Failed to access storage", e);
     }
   }

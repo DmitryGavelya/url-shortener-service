@@ -1,6 +1,5 @@
 package urlshortener.controller;
 
-import lombok.extern.slf4j.Slf4j;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -34,8 +33,8 @@ public class UrlController implements UrlOperations {
       log.info("URL shortened - code: {}", shortCode);
       return ResponseEntity.ok(new ShortenResponse(shortCode));
     } catch (ShortCodeGenerationException e) {
-      log.warn("Failed to generate unique short code for URL '{}' with length {}: {}",
-          shortenRequest.originalUrl(), shortenRequest.lenUrl(), e.getMessage());
+      log.warn("Failed to generate unique short code for URL '{}': {}",
+          shortenRequest.originalUrl(), e.getMessage());
       return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
           .body(Map.of("error", "Could not generate unique short code"));
     } catch (StorageException e) {
