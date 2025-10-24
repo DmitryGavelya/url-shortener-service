@@ -81,7 +81,7 @@ jobs:
       - name: Test Docker image with docker-compose
         run: |
           # Создаем test docker-compose с PostgreSQL
-          cat > docker-compose.test.yml << 'EOF'
+          cat > docker-compose.yml << 'EOF'
           version: '3.8'
           services:
             app:
@@ -121,7 +121,7 @@ jobs:
                 retries: 5
           EOF
           
-          docker-compose -f docker-compose.test.yml up -d
+          docker-compose -f docker-compose.yml up -d
           sleep 15
 
       - name: Test application endpoints
@@ -137,5 +137,5 @@ jobs:
       - name: Stop test services
         if: always()
         run: |
-          docker compose -f docker-compose.test.yml down
+          docker compose -f docker-compose.yml down
           docker system prune -f
