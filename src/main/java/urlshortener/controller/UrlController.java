@@ -16,7 +16,7 @@ import urlshortener.service.UrlService;
 import java.util.Map;
 
 @RestController
-@RequestMapping("api/urls")
+@RequestMapping("/")
 public class UrlController implements UrlOperations {
   private final UrlService urlService;
   private static final Logger log = LoggerFactory.getLogger(UrlController.class);

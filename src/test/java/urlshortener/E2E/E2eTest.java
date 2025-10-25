@@ -78,8 +78,7 @@ public class E2eTest {
     String requestBody = "{\"originalUrl\":\"" + originalUrl + "\",\"lenUrl\":" + lenUrl + "}";
     HttpEntity<String> request = new HttpEntity<>(requestBody, headers);
 
-    ResponseEntity<Map> createResponse = restTemplate.postForEntity(
-        "/api/urls/shorten", request, Map.class
+    ResponseEntity<Map> createResponse = restTemplate.postForEntity("/", request, Map.class
     );
 
     assertEquals(HttpStatus.OK, createResponse.getStatusCode());
@@ -90,15 +89,14 @@ public class E2eTest {
     assertFalse(shortCode.isEmpty());
 
     // step 2 redirect
-    ResponseEntity<Void> redirectResponse = restTemplate.getForEntity(
-        "/api/urls/" + shortCode, Void.class
+    ResponseEntity<Void> redirectResponse = restTemplate.getForEntity("/" + shortCode, Void.class
     );
 
     assertEquals(HttpStatus.OK, redirectResponse.getStatusCode());
 
     // step 3 check
     ResponseEntity<Map> secondCreateResponse = restTemplate.postForEntity(
-        "/api/urls/shorten", request, Map.class
+        "/", request, Map.class
     );
 
     assertEquals(HttpStatus.OK, secondCreateResponse.getStatusCode());

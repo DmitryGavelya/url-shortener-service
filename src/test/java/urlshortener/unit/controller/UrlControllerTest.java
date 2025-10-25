@@ -33,7 +33,7 @@ class UrlControllerTest {
 
   @Test
   void shouldReturnOkWhenShorteningValidUrl() throws Exception {
-    mockMvc.perform(post("/api/urls/shorten")
+    mockMvc.perform(post("/")
             .contentType("application/json")
             .content("""
                     {"originalUrl": "https://example.com", "lenUrl": 6}
@@ -43,7 +43,7 @@ class UrlControllerTest {
 
   @Test
   void shouldReturnOkWhenShorteningNotValidUrl() throws Exception {
-    mockMvc.perform(post("/api/urls/shorten")
+    mockMvc.perform(post("/")
             .contentType("application/json")
             .content("""
                     {"originalUrl": "https:/example.com", "lenUrl": 6}
@@ -53,7 +53,7 @@ class UrlControllerTest {
 
   @Test
   void shouldReturnOkWhenShorteningNotValidLength() throws Exception {
-    mockMvc.perform(post("/api/urls/shorten")
+    mockMvc.perform(post("/")
             .contentType("application/json")
             .content("""
                     {"originalUrl": "https:/example.com", "lenUrl": 4}
@@ -83,7 +83,7 @@ class UrlControllerTest {
           return url;
         });
 
-    mockMvc.perform(post("/api/urls/shorten")
+    mockMvc.perform(post("/")
             .contentType(APPLICATION_JSON)
             .content("""
                 {"originalUrl": "https://example.com", "lenUrl": 5}
@@ -92,7 +92,7 @@ class UrlControllerTest {
         .andExpect(jsonPath("$.shortCode").value("abcd"))
         .andReturn();
 
-    mockMvc.perform(get("/api/urls/abcd"))
+    mockMvc.perform(get("/abcd"))
         .andExpect(status().isFound())
         .andExpect(header().string("Location", "https://example.com"));
   }
