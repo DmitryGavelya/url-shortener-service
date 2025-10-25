@@ -41,10 +41,9 @@ public class GlobalExceptionHandler {
         .body(Map.of("error", "Could not generate unique short code"));
   }
 
-  // Ошибка хранилища (500)
   @ExceptionHandler(StorageException.class)
   public ResponseEntity<Map<String, String>> handleStorage(StorageException ex) {
-    log.error("Storage error", ex); // полный стек — для логов
+    log.error("Storage error", ex);
     return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
         .body(Map.of("error", "Service temporarily unavailable, please try again later"));
   }

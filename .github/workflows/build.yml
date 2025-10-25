@@ -9,6 +9,32 @@ on:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: test_db
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -19,34 +45,95 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
+      - name: Cache Maven dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2
+          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+          restore-keys: ${{ runner.os }}-maven-
+
+      - name: Wait for services to be ready
+        run: |
+          echo "Waiting for PostgreSQL and Redis..."
+          until nc -z localhost 5432; do sleep 1; done
+          until nc -z localhost 6379; do sleep 1; done
+          echo "Services are ready!"
+
+      - name: Run tests with Maven
+        run: mvn clean test
+
       - name: Build with Maven
         run: mvn -B package -DskipTests
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Install Docker Compose
-        run: |
-          sudo curl -L "https://github.com/docker/compose/releases/latest/download/docker-compose-$(uname -s)-$(uname -m)" -o /usr/local/bin/docker-compose
-          sudo chmod +x /usr/local/bin/docker-compose
-
       - name: Build Docker image
         run: docker build -t urlshortener .
 
-      - name: Start Redis with docker-compose
+      - name: Test Docker image with docker-compose
         run: |
-          docker-compose up -d redis
-          sleep 5
+          # Создаем test docker-compose с PostgreSQL
+          cat > docker-compose.yml << 'EOF'
+          version: '3.8'
+          services:
+            app:
+              environment:
+                - SPRING_PROFILES_ACTIVE=docker
+              build: .
+              ports:
+                - "8080:8080"
+              depends_on:
+                postgres:
+                  condition: service_healthy
+                redis:
+                  condition: service_healthy
+              restart: on-failure
+            postgres:
+              image: postgres:16-alpine
+              environment:
+                POSTGRES_DB: postgres
+                POSTGRES_USER: postgres
+                POSTGRES_PASSWORD: password
+              volumes:
+                - pgdata:/var/lib/postgresql/data
+              healthcheck:
+                test: [ "CMD-SHELL", "pg_isready -U postgres" ]
+                interval: 10s
+                timeout: 5s
+                retries: 5
+              restart: unless-stopped
+            redis:
+              image: redis:7-alpine
+              command: redis-server --appendonly yes --appendfsync everysec
+              volumes:
+                - redisdata:/data
+              healthcheck:
+                test: [ "CMD", "redis-cli", "ping" ]
+                interval: 10s
+                timeout: 5s
+                retries: 5
+              restart: unless-stopped
+          volumes:
+            pgdata:
+            redisdata:
+          EOF
+          
+          docker compose -f docker-compose.yml up -d
+          sleep 15
 
-      - name: Start App with docker-compose
+      - name: Test application endpoints
         run: |
-          docker-compose up -d app
-          sleep 10
+          
+          
+          # Проверяем основной endpoint
+          curl -X POST http://localhost:8080/api/urls/shorten \
+            -H "Content-Type: application/json" \
+            -d '{"originalUrl": "https://example.com", "lenUrl": 6}' \
+            --fail --silent --show-error
 
-#      - name: Test endpoint
-#        run: |
-#          curl -f http://localhost:8080/actuator/health || exit 1
-
-      - name: Stop services
+      - name: Stop test services
         if: always()
-        run: docker-compose down
+        run: |
+          docker compose -f docker-compose.yml down
+          docker system prune -f
