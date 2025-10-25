@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import urlshortener.dto.ShortenRequest;
 
-@RequestMapping("api/urls")
+@RequestMapping("/")
 @Tag(name = "Url shortener API", description = "API for shortening and redirecting URLs ")
 public interface UrlOperations {
 
@@ -23,7 +23,7 @@ public interface UrlOperations {
     @ApiResponse(responseCode = "400", description = "Requested short code length is not available. All possible codes of this length are already in use"),
     @ApiResponse(responseCode = "500", description = "INTERNAL SERVER ERROR")
   })
-  @PostMapping("/shorten")
+  @PostMapping
   ResponseEntity<?> shorten(
       @Valid
       @RequestBody
