@@ -59,7 +59,6 @@ jobs:
           until nc -z localhost 6379; do sleep 1; done
           echo "Services are ready!"
 
-
       - name: Run tests with Maven
         run: mvn clean test
 
@@ -79,40 +78,49 @@ jobs:
           version: '3.8'
           services:
             app:
-              image: urlshortener:latest
               environment:
                 - SPRING_PROFILES_ACTIVE=docker
-                - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/postgres
-                - SPRING_REDIS_HOST=redis
+              build: .
               ports:
                 - "8080:8080"
               depends_on:
-                - postgres
-                - redis
-              healthcheck:
-                interval: 10s
-                timeout: 5s
-                retries: 5
-
+                postgres:
+                  condition: service_healthy
+                redis:
+                  condition: service_healthy
+              restart: on-failure
             postgres:
               image: postgres:16-alpine
               environment:
                 POSTGRES_DB: postgres
                 POSTGRES_USER: postgres
                 POSTGRES_PASSWORD: password
+              ports:
+                - "5432:5432"
+              volumes:
+                - pgdata:/var/lib/postgresql/data
               healthcheck:
-                  test: ["CMD-SHELL", "pg_isready -U postgres"]
-                interval: 5s
+                test: [ "CMD-SHELL", "pg_isready -U postgres" ]
+                interval: 10s
                 timeout: 5s
                 retries: 5
-
+              restart: unless-stopped
             redis:
               image: redis:7-alpine
+              command: redis-server --appendonly yes --appendfsync everysec
+              ports:
+                - "6379:6379"
+              volumes:
+                - redisdata:/data
               healthcheck:
-                test: ["CMD", "redis-cli", "ping"]
-                interval: 5s
+                test: [ "CMD", "redis-cli", "ping" ]
+                interval: 10s
                 timeout: 5s
                 retries: 5
+              restart: unless-stopped
+          volumes:
+            pgdata:
+            redisdata:
           EOF
           
           docker compose -f docker-compose.yml up -d
