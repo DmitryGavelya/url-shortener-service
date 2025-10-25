@@ -127,7 +127,7 @@ jobs:
           
           
           # Проверяем основной endpoint
-          curl -X POST http://localhost:8080/api/urls/shorten \
+          curl -X POST http://localhost:8080/ \
             -H "Content-Type: application/json" \
             -d '{"originalUrl": "https://example.com", "lenUrl": 6}' \
             --fail --silent --show-error
