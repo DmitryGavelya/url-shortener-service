@@ -15,7 +15,7 @@ public record ShortenRequest(
         message = "Invalid URL format")
     String originalUrl,
 
-    @Min(value = 4, message = "Length must be at least 4")
+    @Min(value = 5, message = "Length must be at least 5")
     @Max(value = 10, message = "Length must not exceed 10")
     int lenUrl
 ) {}

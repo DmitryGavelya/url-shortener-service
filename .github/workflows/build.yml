@@ -60,6 +60,9 @@ jobs:
           echo "Services are ready!"
 
 
+      - name: Run tests with Maven
+        run: mvn clean test
+
       - name: Build with Maven
         run: mvn -B package -DskipTests
 
@@ -98,7 +101,7 @@ jobs:
                 POSTGRES_USER: postgres
                 POSTGRES_PASSWORD: password
               healthcheck:
-                test: ["CMD-SHELL", "pg_isready -U postgres"]
+                  test: ["CMD-SHELL", "pg_isready -U postgres"]
                 interval: 5s
                 timeout: 5s
                 retries: 5

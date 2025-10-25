@@ -58,6 +58,7 @@ public class UrlService {
       // Сначала проверка в Redis cache
       String cachedUrl = redisUrlRepository.findOriginalUrl(shortCode);
       if (cachedUrl != null) {
+        log.debug("find in redis cache url: {}", cachedUrl);
         return cachedUrl;
       }
       // Просто PostgreSQL

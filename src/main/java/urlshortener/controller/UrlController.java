@@ -50,6 +50,7 @@ public class UrlController implements UrlOperations {
     log.info("Redirect request with code: {}", shortCode);
     try {
       String originalUrl = urlService.getOriginalUrl(shortCode);
+      log.info("Retrieved URL from service: {}", originalUrl);
       return ResponseEntity.status(HttpStatus.FOUND).header("Location", originalUrl).build();
     } catch (UrlNotFoundException e) {
       log.warn("Short code not found: '{}'", shortCode);
