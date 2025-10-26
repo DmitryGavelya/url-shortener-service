@@ -14,26 +14,23 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
-          POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
-          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          POSTGRES_DB: test_db
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U $${POSTGRES_USER}"
+          --health-cmd "pg_isready -U postgres"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
 
       redis:
         image: redis:7-alpine
-        env:
-          REDIS_PASSWORD: ${{ secrets.REDIS_PASSWORD }}
-        command: redis-server --appendonly yes --appendfsync everysec --requirepass $${REDIS_PASSWORD}
         ports:
           - 6379:6379
         options: >-
-          --health-cmd "redis-cli -a $${REDIS_PASSWORD} ping"
+          --health-cmd "redis-cli ping"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -75,22 +72,17 @@ jobs:
         run: docker build -t urlshortener .
 
       - name: Test Docker image with docker-compose
-        env:
-          POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
-          POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
-          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
-          REDIS_PASSWORD: ${{ secrets.REDIS_PASSWORD }}
         run: |
-          cat > docker-compose.yml << EOF
+          cat > docker-compose.yml << 'EOF'
           version: '3.8'
           services:
             app:
               environment:
                 - SPRING_PROFILES_ACTIVE=docker
-                - POSTGRES_DB=\${POSTGRES_DB}
-                - POSTGRES_USER=\${POSTGRES_USER}
-                - POSTGRES_PASSWORD=\${POSTGRES_PASSWORD}
-                - REDIS_PASSWORD=\${REDIS_PASSWORD}
+                - POSTGRES_DB=test_db
+                - POSTGRES_USER=postgres
+                - POSTGRES_PASSWORD=postgres
+                - REDIS_PASSWORD=testpassword
               build: .
               ports:
                 - "8080:8080"
@@ -104,13 +96,13 @@ jobs:
             postgres:
               image: postgres:16-alpine
               environment:
-                POSTGRES_DB: \${POSTGRES_DB}
-                POSTGRES_USER: \${POSTGRES_USER}
-                POSTGRES_PASSWORD: \${POSTGRES_PASSWORD}
+                POSTGRES_DB: test_db
+                POSTGRES_USER: postgres
+                POSTGRES_PASSWORD: postgres
               volumes:
                 - pgdata:/var/lib/postgresql/data
               healthcheck:
-                test: [ "CMD-SHELL", "pg_isready -U \${POSTGRES_USER}" ]
+                test: [ "CMD-SHELL", "pg_isready -U postgres" ]
                 interval: 10s
                 timeout: 5s
                 retries: 5
@@ -118,13 +110,11 @@ jobs:
 
             redis:
               image: redis:7-alpine
-              environment:
-                REDIS_PASSWORD: \${REDIS_PASSWORD}
-              command: redis-server --appendonly yes --appendfsync everysec --requirepass \${REDIS_PASSWORD}
+              command: redis-server --appendonly yes --appendfsync everysec --requirepass testpassword
               volumes:
                 - redisdata:/data
               healthcheck:
-                test: [ "CMD", "redis-cli", "-a", "\${REDIS_PASSWORD}", "ping" ]
+                test: [ "CMD", "redis-cli", "-a", "testpassword", "ping" ]
                 interval: 10s
                 timeout: 5s
                 retries: 5
@@ -135,13 +125,9 @@ jobs:
             redisdata:
           EOF
           docker compose -f docker-compose.yml up -d
+          sleep 10
 
       - name: Test application endpoints
-        env:
-          POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
-          POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
-          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
-          REDIS_PASSWORD: ${{ secrets.REDIS_PASSWORD }}
         run: |
           echo "Waiting for API to respond..."
           for i in {1..30}; do
