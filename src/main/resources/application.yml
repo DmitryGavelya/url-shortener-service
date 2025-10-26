@@ -38,3 +38,15 @@ logging:
   level:
     org.springframework.data.redis: DEBUG
     urlshortener: DEBUG
+
+web:
+  cors:
+    allowed-origins:
+      - "https://dmitrygavelya.github.io"
+      - "http://localhost:3000"
+    allowed-methods:
+      - GET
+      - POST
+      - PUT
+      - DELETE
+      - OPTIONS
