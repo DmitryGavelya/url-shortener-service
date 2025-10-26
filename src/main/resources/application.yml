@@ -44,7 +44,6 @@ web:
     allowed-origins:
       - "https://dmitrygavelya.github.io"
       - "http://localhost:3000"
-      - "https://url-shortener.ru"
     allowed-methods:
       - GET
       - POST
