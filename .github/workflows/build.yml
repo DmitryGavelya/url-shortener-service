@@ -72,14 +72,22 @@ jobs:
         run: docker build -t urlshortener .
 
       - name: Test Docker image with docker-compose
+        env:
+          POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
+          POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          REDIS_PASSWORD: ${{ secrets.REDIS_PASSWORD }}
         run: |
-          # Создаем test docker-compose с PostgreSQL
           cat > docker-compose.yml << 'EOF'
           version: '3.8'
           services:
             app:
               environment:
                 - SPRING_PROFILES_ACTIVE=docker
+                - POSTGRES_DB=${POSTGRES_DB}
+                - POSTGRES_USER=${POSTGRES_USER}
+                - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+                - REDIS_PASSWORD=${REDIS_PASSWORD}
               build: .
               ports:
                 - "8080:8080"
@@ -92,24 +100,24 @@ jobs:
             postgres:
               image: postgres:16-alpine
               environment:
-                POSTGRES_DB: postgres
-                POSTGRES_USER: postgres
-                POSTGRES_PASSWORD: password
+                POSTGRES_DB: ${POSTGRES_DB}
+                POSTGRES_USER: ${POSTGRES_USER}
+                POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
               volumes:
                 - pgdata:/var/lib/postgresql/data
               healthcheck:
-                test: [ "CMD-SHELL", "pg_isready -U postgres" ]
+                test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER}" ]
                 interval: 10s
                 timeout: 5s
                 retries: 5
               restart: unless-stopped
             redis:
               image: redis:7-alpine
-              command: redis-server --appendonly yes --appendfsync everysec
+              command: redis-server --appendonly yes --appendfsync everysec --requirepass ${REDIS_PASSWORD}
               volumes:
                 - redisdata:/data
               healthcheck:
-                test: [ "CMD", "redis-cli", "ping" ]
+                test: [ "CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping" ]
                 interval: 10s
                 timeout: 5s
                 retries: 5
@@ -118,19 +126,29 @@ jobs:
             pgdata:
             redisdata:
           EOF
-          
           docker compose -f docker-compose.yml up -d
-          sleep 15
 
       - name: Test application endpoints
+        env:
+          POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
+          POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          REDIS_PASSWORD: ${{ secrets.REDIS_PASSWORD }}
         run: |
-          
-          
-          # Проверяем основной endpoint
-          curl -X POST http://localhost:8080/ \
-            -H "Content-Type: application/json" \
-            -d '{"originalUrl": "https://example.com", "lenUrl": 6}' \
-            --fail --silent --show-error
+          echo "Waiting for API to respond..."
+          for i in {1..30}; do
+            if curl -s -X POST http://localhost:8080/ \
+              -H "Content-Type: application/json" \
+              -d '{"originalUrl": "https://example.com", "lenUrl": 6}' > /dev/null; then
+              echo "API is UP!"
+              exit 0
+            fi
+            echo "Attempt $i: waiting..."
+            sleep 2
+          done
+          echo "ERROR: API failed to start"
+          docker compose -f docker-compose.yml logs app
+          exit 1
 
       - name: Stop test services
         if: always()
