@@ -30,7 +30,7 @@ public class GlobalExceptionHandler {
         .collect(Collectors.joining(", "));
 
     body.put("message", details);
-
+    log.warn("Validation failed: {}", details);
     return ResponseEntity.badRequest().body(body);
   }
 
@@ -48,7 +48,6 @@ public class GlobalExceptionHandler {
         .body(Map.of("error", "Service temporarily unavailable, please try again later"));
   }
 
-  // Ссылка не найдена (404)
   @ExceptionHandler(UrlNotFoundException.class)
   public ResponseEntity<Void> handleUrlNotFound(UrlNotFoundException ex) {
     log.warn("URL not found: {}", ex.getMessage());

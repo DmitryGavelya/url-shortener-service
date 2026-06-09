@@ -28,37 +28,16 @@ public class UrlController implements UrlOperations {
   @Override
   public ResponseEntity<?> shorten(ShortenRequest shortenRequest) {
     log.info("Shorten request - url: {}, length: {}", shortenRequest.originalUrl(), shortenRequest.lenUrl());
-    try {
       String shortCode = urlService.shortenUrl(shortenRequest.originalUrl(), shortenRequest.lenUrl());
       log.info("URL shortened - code: {}", shortCode);
       return ResponseEntity.ok(new ShortenResponse(shortCode));
-    } catch (ShortCodeGenerationException e) {
-      log.warn("Failed to generate unique short code for URL '{}': {}",
-          shortenRequest.originalUrl(), e.getMessage());
-      return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
-          .body(Map.of("error", "Could not generate unique short code"));
-    } catch (StorageException e) {
-      // ошибка БД
-      log.error("Storage error with URL '{}': {}",
-          shortenRequest.originalUrl(), e.getMessage(), e);
-      return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("error", "Service temporarily unavailable, please try again later"));
-    }
   }
 
   @Override
   public ResponseEntity<?> redirect(String shortCode) {
     log.info("Redirect request with code: {}", shortCode);
-    try {
       String originalUrl = urlService.getOriginalUrl(shortCode);
       log.info("Retrieved URL from service: {}", originalUrl);
       return ResponseEntity.status(HttpStatus.FOUND).header("Location", originalUrl).build();
-    } catch (UrlNotFoundException e) {
-      log.warn("Short code not found: '{}'", shortCode);
-      return ResponseEntity.notFound().build();
-    } catch (StorageException e) {
-      // ошибка БД
-      log.error("Storage error during redirect for code '{}': {}", shortCode, e.getMessage(), e);
-      return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("error", "Service temporarily unavailable, please try again later"));
-    }
   }
 }
