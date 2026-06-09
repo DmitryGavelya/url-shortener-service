@@ -10,6 +10,7 @@ import urlshortener.dto.ShortenRequest;
 import urlshortener.dto.ShortenResponse;
 import urlshortener.exceptions.ShortCodeGenerationException;
 import urlshortener.exceptions.StorageException;
+import urlshortener.exceptions.UrlBlacklistException;
 import urlshortener.exceptions.UrlNotFoundException;
 import urlshortener.service.UrlService;
 
@@ -32,16 +33,20 @@ public class UrlController implements UrlOperations {
       String shortCode = urlService.shortenUrl(shortenRequest.originalUrl(), shortenRequest.lenUrl());
       log.info("URL shortened - code: {}", shortCode);
       return ResponseEntity.ok(new ShortenResponse(shortCode));
+    } catch (UrlBlacklistException e) {                          // ← добавить
+      log.warn("Blacklisted URL '{}': {}", shortenRequest.originalUrl(), e.getMessage());
+      return ResponseEntity.status(HttpStatus.FORBIDDEN)
+          .body(Map.of("error", e.getMessage()));
     } catch (ShortCodeGenerationException e) {
       log.warn("Failed to generate unique short code for URL '{}': {}",
           shortenRequest.originalUrl(), e.getMessage());
       return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
           .body(Map.of("error", "Could not generate unique short code"));
     } catch (StorageException e) {
-      // ошибка БД
       log.error("Storage error with URL '{}': {}",
           shortenRequest.originalUrl(), e.getMessage(), e);
-      return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("error", "Service temporarily unavailable, please try again later"));
+      return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+          .body(Map.of("error", "Service temporarily unavailable, please try again later"));
     }
   }
 
