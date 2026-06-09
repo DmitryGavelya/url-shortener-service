@@ -9,11 +9,13 @@ import org.springframework.transaction.annotation.Transactional;
 import urlshortener.entity.UrlMapping;
 import urlshortener.exceptions.ShortCodeGenerationException;
 import urlshortener.exceptions.StorageException;
+import urlshortener.exceptions.UrlBlacklistException;
 import urlshortener.exceptions.UrlNotFoundException;
 import urlshortener.repository.PostgresUrlRepository;
 import urlshortener.repository.RedisUrlRepository;
 
 import java.security.SecureRandom;
+import java.util.Set;
 
 @Service
 public class UrlService {
@@ -23,6 +25,10 @@ public class UrlService {
   private static final String CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
   private final SecureRandom random = new SecureRandom();
   private final int maxAttempts;
+  private static final Set<String> BLACKLISTED_DOMAINS = Set.of(
+      "facebook.com", "www.facebook.com",
+      "fb.com", "www.fb.com", "youtube.com"
+  );
 
   public UrlService(PostgresUrlRepository postgresUrlRepository, RedisUrlRepository redisUrlRepository, @Value("${app.max-attempts:10}") int maxAttempts) {
     this.postgresUrlRepository = postgresUrlRepository;
@@ -32,7 +38,10 @@ public class UrlService {
 
   @Transactional
   public String shortenUrl(String originalUrl, int lenUrl) {
-    log.info("Shorten originalUrl {}", originalUrl);
+    String normalized = normalizeUrl(originalUrl);
+    log.info("Shorten originalUrl {} (normalized: {})", originalUrl, normalized);
+
+    checkBlacklist(normalized);
 
     for (int attempt = 0; attempt < maxAttempts; attempt++) {
       String code = generateCode(lenUrl);
@@ -40,9 +49,9 @@ public class UrlService {
         if (!postgresUrlRepository.existsByShortCode(code)) {
           UrlMapping mapping = new UrlMapping();
           mapping.setShortCode(code);
-          mapping.setOriginalUrl(originalUrl);
+          mapping.setOriginalUrl(normalized);
           postgresUrlRepository.save(mapping);
-          redisUrlRepository.cacheUrl(code, originalUrl);
+          redisUrlRepository.cacheUrl(code, normalized);
           return code;
         }
       } catch (DataAccessException e) {
@@ -51,6 +60,27 @@ public class UrlService {
       }
     }
     throw new ShortCodeGenerationException("Failed short code");
+  }
+
+  private String normalizeUrl(String url) {
+    if (url == null || url.isBlank()) return url;
+    String trimmed = url.trim();
+    if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) {
+      return "https://" + trimmed;
+    }
+    return trimmed;
+  }
+
+  private void checkBlacklist(String url) {
+    try {
+      java.net.URI uri = new java.net.URI(url);
+      String host = uri.getHost();
+      if (host != null && BLACKLISTED_DOMAINS.contains(host.toLowerCase())) {
+        throw new UrlBlacklistException("URL from domain '" + host + "' is not allowed");
+      }
+    } catch (java.net.URISyntaxException e) {
+      // невалидный URL — пропускаем, пусть дальше упадёт само
+    }
   }
 
   public String getOriginalUrl(String shortCode) {
